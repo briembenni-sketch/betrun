@@ -1,0 +1,16 @@
+# Betrun
+
+Lítil vefsíða fyrir símann: ein vika í einu, æfingaprógrammið og daglegir hakar.
+
+- **Prógrammið:** Mán rækt · Þri rækt í Kór · Mið rækt · Fim rækt · Fös frí · Lau fótboltaleikur · Sun recovery. Því er hægt að breyta undir *Stillingar*.
+- **Daglegir hakar:** æfing (á æfingadögum), kreatín, ASTA og góður dagur.
+- **Rákir** fyrir góðan dag, kreatín og ASTA sjást alltaf efst. Rákin brotnar ekki fyrr en dagurinn er liðinn.
+- Gögnin eru vistuð í símanum (localStorage). Undir *Stillingar → Afrit* er hægt að sækja og hlaða inn afriti.
+
+Engin byggingarskref þarf. Þetta eru bara skrár sem má hýsa beint, t.d. á GitHub Pages.
+
+Til að keyra síðuna á eigin tölvu:
+
+```
+python -m http.server 5173
+```
