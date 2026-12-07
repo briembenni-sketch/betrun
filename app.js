@@ -32,12 +32,23 @@ const STREAKS = [
   { key: 'asta', label: 'ASTA', icon: '🔴' },
 ];
 
+// Fljótlegir valkostir þegar degi er breytt eina viku.
+const EXTRA_PRESETS = [
+  { label: 'Fótboltaæfing', train: true },
+  { label: 'Frí', train: false },
+  { label: 'Veikur', train: false },
+  { label: 'Ferðalag', train: false },
+];
+
 function load() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORE_KEY));
-    if (raw && Array.isArray(raw.plan) && raw.days) return raw;
+    if (raw && Array.isArray(raw.plan) && raw.days) {
+      raw.overrides = raw.overrides || {};
+      return raw;
+    }
   } catch (_) { /* tóm eða skemmd gögn */ }
-  return { plan: DEFAULT_PLAN.map(d => ({ ...d })), days: {} };
+  return { plan: DEFAULT_PLAN.map(d => ({ ...d })), days: {}, overrides: {} };
 }
 
 let state = load();
@@ -105,7 +116,8 @@ function renderWeek() {
   for (let i = 0; i < 7; i++) {
     const date = addDays(weekStart, i);
     const key = keyOf(date);
-    const plan = state.plan[i];
+    const plan = planFor(date);
+    const changed = !!state.overrides[key];
     const rec = state.days[key] || {};
     const future = date > t;
     const isToday = key === keyOf(t);
@@ -123,7 +135,9 @@ function renderWeek() {
           <span class="day-date">${fmt(date)}</span>
           ${isToday ? '<span class="badge">Í dag</span>' : ''}
         </div>
-        <div class="day-plan">${escapeHtml(plan.label)}</div>
+        <button type="button" class="day-plan ${changed ? 'is-changed' : ''}" data-edit="${key}" aria-label="Breyta degi: ${escapeHtml(plan.label)}">
+          ${escapeHtml(plan.label)}<span class="edit-hint">${changed ? 'breytt' : '✎'}</span>
+        </button>
       </div>
       <div class="checks">
         ${habits.map(h => `<button type="button" class="check ${rec[h.key] ? 'on' : ''}"
@@ -150,12 +164,66 @@ function renderPlanEditor() {
 
 function render() { renderStreaks(); renderWeek(); }
 
+// Plan dagsins: breyting fyrir þessa dagsetningu, annars venjulega prógrammið.
+function planFor(date) {
+  return state.overrides[keyOf(date)] || state.plan[weekday(date)];
+}
+
+// ---------- Breyta degi (bara þessa viku) ----------
+let editing = null; // { key, date, label, train }
+
+function openEditor(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  const cur = planFor(date);
+  editing = { key, date, label: cur.label, train: cur.train };
+  $('sheetTitle').textContent = `${DAY_NAMES[weekday(date)]} ${fmt(date)}`;
+  $('sheetNormal').textContent = `Venjulega: ${state.plan[weekday(date)].label}`;
+  $('sheetReset').hidden = !state.overrides[key];
+  renderEditor();
+  $('sheet').hidden = false;
+  requestAnimationFrame(() => $('sheet').classList.add('open'));
+}
+
+function closeEditor() {
+  $('sheet').classList.remove('open');
+  setTimeout(() => { $('sheet').hidden = true; }, 180);
+  editing = null;
+}
+
+function renderEditor() {
+  const seen = new Set();
+  const presets = [...state.plan, ...EXTRA_PRESETS].filter(p => {
+    if (seen.has(p.label)) return false;
+    seen.add(p.label);
+    return true;
+  });
+  $('sheetPresets').innerHTML = presets.map(p =>
+    `<button type="button" class="preset ${p.label === editing.label ? 'on' : ''}" data-label="${escapeHtml(p.label)}" data-train="${p.train}">${escapeHtml(p.label)}</button>`
+  ).join('');
+  $('sheetLabel').value = editing.label;
+  $('sheetTrain').checked = editing.train;
+}
+
+function saveEditor() {
+  const label = $('sheetLabel').value.trim() || editing.label;
+  const train = $('sheetTrain').checked;
+  const normal = state.plan[weekday(editing.date)];
+  if (label === normal.label && train === normal.train) delete state.overrides[editing.key];
+  else state.overrides[editing.key] = { label, train };
+  save();
+  closeEditor();
+  render();
+}
+
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 // ---------- Atburðir ----------
 $('days').addEventListener('click', e => {
+  const edit = e.target.closest('[data-edit]');
+  if (edit) { openEditor(edit.dataset.edit); return; }
   const btn = e.target.closest('.check');
   if (!btn || btn.disabled) return;
   const { key, habit } = btn.dataset;
@@ -164,6 +232,25 @@ $('days').addEventListener('click', e => {
   if (!Object.values(rec).some(Boolean)) delete state.days[key];
   save();
   if (navigator.vibrate) navigator.vibrate(10);
+  render();
+});
+
+$('sheetPresets').addEventListener('click', e => {
+  const p = e.target.closest('.preset');
+  if (!p) return;
+  editing.label = p.dataset.label;
+  editing.train = p.dataset.train === 'true';
+  renderEditor();
+});
+$('sheetLabel').addEventListener('input', e => { editing.label = e.target.value; });
+$('sheetTrain').addEventListener('change', e => { editing.train = e.target.checked; });
+$('sheetSave').addEventListener('click', saveEditor);
+$('sheetCancel').addEventListener('click', closeEditor);
+$('sheetBackdrop').addEventListener('click', closeEditor);
+$('sheetReset').addEventListener('click', () => {
+  delete state.overrides[editing.key];
+  save();
+  closeEditor();
   render();
 });
 
@@ -198,6 +285,7 @@ $('importInput').addEventListener('change', async e => {
     const data = JSON.parse(await file.text());
     if (!data || !Array.isArray(data.plan) || data.plan.length !== 7 || typeof data.days !== 'object') throw new Error();
     if (!confirm('Skipta út núverandi gögnum fyrir afritið?')) return;
+    data.overrides = data.overrides || {};
     state = data;
     save();
     renderPlanEditor();

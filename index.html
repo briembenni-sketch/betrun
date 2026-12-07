@@ -53,6 +53,26 @@
     </details>
   </main>
 
+  <div id="sheet" class="sheet" hidden>
+    <div id="sheetBackdrop" class="sheet-backdrop"></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet-grip"></div>
+      <h2 id="sheetTitle"></h2>
+      <p class="hint"><span id="sheetNormal"></span> · breytingin gildir bara þennan dag</p>
+      <div id="sheetPresets" class="presets"></div>
+      <div class="sheet-custom">
+        <input id="sheetLabel" type="text" maxlength="30" placeholder="Eða skrifaðu sjálfur…">
+        <label class="plan-train"><input id="sheetTrain" type="checkbox"> æfing</label>
+      </div>
+      <div class="sheet-actions">
+        <button id="sheetReset" type="button" class="link-btn">Venjulegt prógramm</button>
+        <span class="spacer"></span>
+        <button id="sheetCancel" type="button">Hætta við</button>
+        <button id="sheetSave" type="button" class="primary">Vista</button>
+      </div>
+    </div>
+  </div>
+
   <script src="app.js"></script>
 </body>
 </html>

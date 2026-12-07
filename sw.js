@@ -1,6 +1,6 @@
 // Einfalt offline-skyndiminni: sækir nýjustu útgáfu ef net er til staðar,
 // annars er notað það sem var vistað síðast.
-const CACHE = 'betrun-v1';
+const CACHE = 'betrun-v2';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
