@@ -44,11 +44,19 @@ function load() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORE_KEY));
     if (raw && Array.isArray(raw.plan) && raw.days) {
-      raw.overrides = raw.overrides || {};
-      return raw;
+      return withDefaults(raw);
     }
   } catch (_) { /* tóm eða skemmd gögn */ }
-  return { plan: DEFAULT_PLAN.map(d => ({ ...d })), days: {}, overrides: {} };
+  return withDefaults({ plan: DEFAULT_PLAN.map(d => ({ ...d })), days: {} });
+}
+
+// overrides: breyttir dagar · programs: æfingaprógram (w0–w6 = venjuleg vika,
+// d:YYYY-MM-DD = breyttur dagur) · notes: athugasemdir/tölur fyrir hvern dag.
+function withDefaults(s) {
+  s.overrides = s.overrides || {};
+  s.programs = s.programs || {};
+  s.notes = s.notes || {};
+  return s;
 }
 
 let state = load();
@@ -85,16 +93,20 @@ function streak(habit) {
 }
 
 // ---------- Teikning ----------
-let weekStart = mondayOf(today());
+// Hakað er við daginn eftir (á morgnana er hakað fyrir gærdaginn), svo
+// gærdagurinn er "dagurinn til að haka" og sjálfgefna vikan er vikan hans.
+const fillDay = () => addDays(today(), -1);
+const homeWeek = () => mondayOf(fillDay());
+let weekStart = homeWeek();
 
 const $ = id => document.getElementById(id);
 
 function renderStreaks() {
-  const t = today();
+  const t = today(), y = fillDay();
   $('streaks').innerHTML = STREAKS.map(s => {
     const n = streak(s.key);
-    const doneToday = isDone(t, s.key);
-    return `<div class="streak ${doneToday ? 'is-done' : ''} ${s.key === 'good' ? 'is-main' : ''}">
+    const secured = isDone(t, s.key) || isDone(y, s.key);
+    return `<div class="streak ${secured ? 'is-done' : ''} ${s.key === 'good' ? 'is-main' : ''}">
       <span class="streak-icon">${s.icon}</span>
       <span class="streak-num">${n}</span>
       <span class="streak-label">${s.label}</span>
@@ -105,9 +117,11 @@ function renderStreaks() {
 function renderWeek() {
   const t = today();
   const end = addDays(weekStart, 6);
+  const fillKey = keyOf(fillDay());
   const isThisWeek = keyOf(weekStart) === keyOf(mondayOf(t));
-  $('weekTitle').textContent = isThisWeek
-    ? `Þessi vika · vika ${isoWeek(weekStart)}`
+  const isLastWeek = keyOf(weekStart) === keyOf(addDays(mondayOf(t), -7));
+  $('weekTitle').textContent = isThisWeek ? `Þessi vika · vika ${isoWeek(weekStart)}`
+    : isLastWeek ? `Síðasta vika · vika ${isoWeek(weekStart)}`
     : `Vika ${isoWeek(weekStart)}`;
 
   let trainPlanned = 0, trainDone = 0, goodDays = 0;
@@ -127,13 +141,16 @@ function renderWeek() {
 
     const habits = HABITS.filter(h => h.key !== 'train' || plan.train);
     const allDone = habits.every(h => rec[h.key]);
+    const isFill = key === fillKey;
+    const prog = programFor(date);
 
-    items.push(`<li class="day ${isToday ? 'is-today' : ''} ${future ? 'is-future' : ''} ${plan.train ? '' : 'is-rest'} ${allDone && !future ? 'is-complete' : ''}">
+    items.push(`<li class="day ${isFill ? 'is-fill' : ''} ${isToday ? 'is-today' : ''} ${future ? 'is-future' : ''} ${plan.train ? '' : 'is-rest'} ${allDone && !future ? 'is-complete' : ''}">
       <div class="day-head">
         <div class="day-name">
           <span class="dn-long">${DAY_NAMES[i]}</span><span class="dn-short">${DAY_SHORT[i]}</span>
           <span class="day-date">${fmt(date)}</span>
-          ${isToday ? '<span class="badge">Í dag</span>' : ''}
+          ${isFill ? `<span class="badge ${allDone ? 'badge-done' : ''}">${allDone ? 'Klárað ✓' : 'Haka við'}</span>` : ''}
+          ${isToday ? '<span class="badge badge-today">Í dag</span>' : ''}
         </div>
         <button type="button" class="day-plan ${changed ? 'is-changed' : ''}" data-edit="${key}" aria-label="Breyta degi: ${escapeHtml(plan.label)}">
           ${escapeHtml(plan.label)}<span class="edit-hint">${changed ? 'breytt' : '✎'}</span>
@@ -145,12 +162,16 @@ function renderWeek() {
             <span class="check-icon">${h.icon}</span><span class="check-label">${h.key === 'train' ? escapeHtml(plan.label) : h.label}</span>
           </button>`).join('')}
       </div>
+      ${plan.train ? `<button type="button" class="prog-btn" data-prog="${key}">
+          <span>📋 Prógram</span>
+          <span class="prog-meta">${prog.length ? `${prog.length} ${prog.length === 1 ? 'æfing' : 'æfingar'}` : 'Setja inn'}${state.notes[key] ? ' · 📝' : ''} ›</span>
+        </button>` : ''}
     </li>`);
   }
 
   $('days').innerHTML = items.join('');
   $('weekSummary').textContent = `${fmt(weekStart)} – ${fmt(end)} · Æfingar ${trainDone}/${trainPlanned} · Góðir dagar ${goodDays}/7`;
-  $('todayBtn').hidden = isThisWeek;
+  $('todayBtn').hidden = keyOf(weekStart) === keyOf(homeWeek());
 }
 
 function renderPlanEditor() {
@@ -167,6 +188,69 @@ function render() { renderStreaks(); renderWeek(); }
 // Plan dagsins: breyting fyrir þessa dagsetningu, annars venjulega prógrammið.
 function planFor(date) {
   return state.overrides[keyOf(date)] || state.plan[weekday(date)];
+}
+
+// Prógrammið fylgir vikudeginum (sama hverja viku). Breyttur dagur fær sitt eigið.
+const progKey = date => state.overrides[keyOf(date)] ? `d:${keyOf(date)}` : `w${weekday(date)}`;
+const programFor = date => state.programs[progKey(date)] || [];
+const dateFromKey = key => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
+
+// ---------- Prógram fyrir hvert sesh ----------
+let prog = null; // { key, date, pk, items, editing }
+
+function openProgram(key) {
+  const date = dateFromKey(key);
+  const pk = progKey(date);
+  const items = (state.programs[pk] || []).map(x => ({ ...x }));
+  prog = { key, date, pk, items, editing: items.length === 0 };
+  $('progTitle').textContent = `${DAY_NAMES[weekday(date)]} ${fmt(date)} · ${planFor(date).label}`;
+  $('progScope').textContent = pk.startsWith('w')
+    ? `Sama prógram alla ${DAY_NAMES[weekday(date)].toLowerCase().replace(/ur$/, 'a')}`
+    : 'Prógram bara fyrir þennan dag';
+  $('progNote').value = state.notes[key] || '';
+  $('progNoteLabel').textContent = `Tölur og athugasemdir · ${fmt(date)}`;
+  renderProgram();
+  $('progSheet').hidden = false;
+  requestAnimationFrame(() => $('progSheet').classList.add('open'));
+}
+
+function renderProgram() {
+  const { items, editing } = prog;
+  $('progEditBtn').textContent = editing ? 'Klára' : 'Breyta';
+  if (editing) {
+    $('progList').innerHTML = items.map((x, i) => `
+      <li class="ex ex-edit">
+        <input type="text" class="ex-name" data-i="${i}" data-f="name" value="${escapeHtml(x.name)}" placeholder="Æfing, t.d. Bekkpressa" maxlength="40">
+        <input type="text" class="ex-detail" data-i="${i}" data-f="detail" value="${escapeHtml(x.detail)}" placeholder="3×8 · 80 kg" maxlength="30">
+        <div class="ex-tools">
+          <button type="button" data-move="${i}" data-dir="-1" aria-label="Færa upp" ${i === 0 ? 'disabled' : ''}>↑</button>
+          <button type="button" data-move="${i}" data-dir="1" aria-label="Færa niður" ${i === items.length - 1 ? 'disabled' : ''}>↓</button>
+          <button type="button" data-del="${i}" aria-label="Eyða">✕</button>
+        </div>
+      </li>`).join('') + `<li><button type="button" id="progAdd" class="add-btn">+ Bæta við æfingu</button></li>`;
+  } else {
+    $('progList').innerHTML = items.length
+      ? items.map((x, i) => `<li class="ex"><span class="ex-num">${i + 1}</span><span class="ex-name-v">${escapeHtml(x.name)}</span><span class="ex-detail-v">${escapeHtml(x.detail)}</span></li>`).join('')
+      : '<li class="empty">Ekkert prógram ennþá.</li>';
+  }
+}
+
+function saveProgram() {
+  const items = prog.items
+    .map(x => ({ name: x.name.trim(), detail: x.detail.trim() }))
+    .filter(x => x.name || x.detail);
+  if (items.length) state.programs[prog.pk] = items; else delete state.programs[prog.pk];
+  const note = $('progNote').value.trim();
+  if (note) state.notes[prog.key] = note; else delete state.notes[prog.key];
+  save();
+}
+
+function closeProgram() {
+  saveProgram();
+  $('progSheet').classList.remove('open');
+  setTimeout(() => { $('progSheet').hidden = true; }, 180);
+  prog = null;
+  renderWeek();
 }
 
 // ---------- Breyta degi (bara þessa viku) ----------
@@ -224,6 +308,8 @@ function escapeHtml(s) {
 $('days').addEventListener('click', e => {
   const edit = e.target.closest('[data-edit]');
   if (edit) { openEditor(edit.dataset.edit); return; }
+  const pb = e.target.closest('[data-prog]');
+  if (pb) { openProgram(pb.dataset.prog); return; }
   const btn = e.target.closest('.check');
   if (!btn || btn.disabled) return;
   const { key, habit } = btn.dataset;
@@ -254,9 +340,41 @@ $('sheetReset').addEventListener('click', () => {
   render();
 });
 
+$('progList').addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset.f) prog.items[Number(el.dataset.i)][el.dataset.f] = el.value;
+});
+$('progList').addEventListener('click', e => {
+  if (e.target.id === 'progAdd') {
+    prog.items.push({ name: '', detail: '' });
+    renderProgram();
+    const names = $('progList').querySelectorAll('.ex-name');
+    names[names.length - 1].focus();
+    return;
+  }
+  const del = e.target.closest('[data-del]');
+  if (del) { prog.items.splice(Number(del.dataset.del), 1); renderProgram(); return; }
+  const mv = e.target.closest('[data-move]');
+  if (mv) {
+    const i = Number(mv.dataset.move), j = i + Number(mv.dataset.dir);
+    [prog.items[i], prog.items[j]] = [prog.items[j], prog.items[i]];
+    renderProgram();
+  }
+});
+$('progEditBtn').addEventListener('click', () => {
+  if (prog.editing) {
+    saveProgram();
+    prog.items = (state.programs[prog.pk] || []).map(x => ({ ...x }));
+  }
+  prog.editing = !prog.editing;
+  renderProgram();
+});
+$('progClose').addEventListener('click', closeProgram);
+$('progBackdrop').addEventListener('click', closeProgram);
+
 $('prevWeek').addEventListener('click', () => { weekStart = addDays(weekStart, -7); renderWeek(); });
 $('nextWeek').addEventListener('click', () => { weekStart = addDays(weekStart, 7); renderWeek(); });
-$('todayBtn').addEventListener('click', () => { weekStart = mondayOf(today()); renderWeek(); });
+$('todayBtn').addEventListener('click', () => { weekStart = homeWeek(); renderWeek(); });
 
 $('planEditor').addEventListener('change', e => {
   const el = e.target;
@@ -285,8 +403,7 @@ $('importInput').addEventListener('change', async e => {
     const data = JSON.parse(await file.text());
     if (!data || !Array.isArray(data.plan) || data.plan.length !== 7 || typeof data.days !== 'object') throw new Error();
     if (!confirm('Skipta út núverandi gögnum fyrir afritið?')) return;
-    data.overrides = data.overrides || {};
-    state = data;
+    state = withDefaults(data);
     save();
     renderPlanEditor();
     render();
@@ -301,7 +418,7 @@ $('importInput').addEventListener('change', async e => {
 let lastDay = keyOf(today());
 function refreshIfNewDay() {
   const k = keyOf(today());
-  if (k !== lastDay) { lastDay = k; weekStart = mondayOf(today()); render(); }
+  if (k !== lastDay) { lastDay = k; weekStart = homeWeek(); render(); }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshIfNewDay(); });
 setInterval(refreshIfNewDay, 60_000);

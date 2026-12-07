@@ -82,19 +82,31 @@ main { padding: 12px 12px 0; max-width: 560px; margin: 0 auto; }
   border-radius: var(--radius);
   padding: 12px;
 }
-.day.is-today { border-color: var(--today); box-shadow: 0 0 0 1px var(--today); }
+.day.is-fill { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.day.is-today:not(.is-fill) { border-color: rgba(76, 141, 255, 0.5); }
 .day.is-future { opacity: 0.55; }
 .day.is-complete { border-color: rgba(61, 220, 132, 0.5); }
-.day.is-complete.is-today { border-color: var(--today); }
+.day.is-complete.is-fill { border-color: var(--good); box-shadow: 0 0 0 1px var(--good); }
 
 .day-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
 .day-name { font-weight: 700; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .dn-short { display: none; }
 .day-date { font-weight: 400; font-size: 13px; color: var(--muted); }
 .badge {
-  font-size: 11px; font-weight: 600; color: #fff; background: var(--today);
+  font-size: 11px; font-weight: 700; color: #1a0e05; background: var(--accent);
   padding: 2px 8px; border-radius: 999px; align-self: center;
 }
+.badge-done { background: var(--good); color: #05210f; }
+.badge-today { background: none; color: var(--today); border: 1px solid rgba(76, 141, 255, 0.6); font-weight: 600; }
+
+.prog-btn {
+  margin-top: 8px; width: 100%;
+  display: flex; justify-content: space-between; align-items: center;
+  background: var(--card-2); border: 1px solid var(--line); border-radius: 12px;
+  padding: 10px 12px; font-size: 14px; font-weight: 600;
+}
+.prog-meta { color: var(--muted); font-weight: 400; font-size: 13px; }
+.day.is-future .prog-btn { opacity: 1; }
 .day-plan {
   font-size: 13px; color: var(--accent); font-weight: 600; text-align: right;
   background: none; border: 1px dashed transparent; border-radius: 999px;
@@ -184,6 +196,40 @@ main { padding: 12px 12px 0; max-width: 560px; margin: 0 auto; }
 }
 .sheet-actions .primary { background: var(--accent); border-color: var(--accent); color: #1a0e05; font-weight: 700; }
 .link-btn { background: none; border: 0; color: var(--today); font-size: 14px; padding: 12px 0; }
+
+/* ---------- Prógram ---------- */
+.prog-panel { max-height: 88vh; max-height: 88dvh; display: flex; flex-direction: column; }
+.prog-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.prog-head .link-btn { padding: 2px 0; font-weight: 600; font-size: 15px; }
+.prog-body { overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 4px -4px 12px; padding: 0 4px; }
+.ex-list { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ex {
+  display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 8px;
+  background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px;
+}
+.ex-num { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ex-name-v { font-weight: 600; }
+.ex-detail-v { color: var(--accent); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.ex-edit { grid-template-columns: 1fr 1fr; padding: 8px; }
+.ex-edit input {
+  width: 100%; min-width: 0; font: inherit; font-size: 16px; color: var(--text);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+}
+.ex-tools { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 6px; }
+.ex-tools button {
+  width: 40px; height: 34px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
+}
+.ex-tools button:disabled { opacity: 0.3; }
+.add-btn {
+  width: 100%; padding: 12px; border-radius: 12px; border: 1px dashed var(--line);
+  background: none; color: var(--today); font-weight: 600;
+}
+.empty { color: var(--muted); font-size: 14px; padding: 8px 0; }
+.note-label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.note {
+  width: 100%; font: inherit; font-size: 16px; color: var(--text); resize: vertical;
+  background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+}
 
 /* Mjóir símar */
 @media (max-width: 360px) {

@@ -18,7 +18,7 @@
   <header class="top">
     <div class="top-row">
       <h1>Betrun</h1>
-      <button id="todayBtn" class="ghost" type="button">Í dag</button>
+      <button id="todayBtn" class="ghost" type="button">Núna</button>
     </div>
     <div class="streaks" id="streaks" aria-live="polite"></div>
   </header>
@@ -69,6 +69,29 @@
         <span class="spacer"></span>
         <button id="sheetCancel" type="button">Hætta við</button>
         <button id="sheetSave" type="button" class="primary">Vista</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="progSheet" class="sheet" hidden>
+    <div id="progBackdrop" class="sheet-backdrop"></div>
+    <div class="sheet-panel prog-panel" role="dialog" aria-modal="true" aria-labelledby="progTitle">
+      <div class="sheet-grip"></div>
+      <div class="prog-head">
+        <div>
+          <h2 id="progTitle"></h2>
+          <p id="progScope" class="hint"></p>
+        </div>
+        <button id="progEditBtn" type="button" class="link-btn">Breyta</button>
+      </div>
+      <div class="prog-body">
+        <ol id="progList" class="ex-list"></ol>
+        <label id="progNoteLabel" class="note-label" for="progNote"></label>
+        <textarea id="progNote" class="note" rows="3" placeholder="T.d. Bekkur 82,5 kg 3×8, leið vel"></textarea>
+      </div>
+      <div class="sheet-actions">
+        <span class="spacer"></span>
+        <button id="progClose" type="button" class="primary">Loka</button>
       </div>
     </div>
   </div>
